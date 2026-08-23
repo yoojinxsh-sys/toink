@@ -1,0 +1,6 @@
+{
+  "name": "G Thang",
+  "description": "G Thang - Non-Root VCAM Manager and LSPatch Hook Module for Android",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

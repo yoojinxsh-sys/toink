@@ -1,0 +1,9 @@
+# G Thang Customization Patch for Yaahua/vcam Base
+# Target: App Name, Module Description & Configurations
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -2,4 +2,4 @@
+ <resources>
+-    <string name="app_name">vcam</string>
++    <string name="app_name">G Thang</string>
+ </resources>

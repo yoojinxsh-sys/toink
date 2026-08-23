@@ -1,0 +1,108 @@
+name: G Thang CI Build & Release Pipeline
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-package:
+    name: Build G Thang VCAM Artifacts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout G Thang Source Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java Development Kit (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK & Command-Line Tools
+        uses: android-actions/setup-android@v3
+
+      - name: Grant Execution Permissions to Scripts
+        run: |
+          chmod +x ./scripts/*.sh || true
+
+      - name: Download Upstream Yaahua/vcam & Verify Integrity
+        id: download-upstream
+        run: |
+          echo "========================================================"
+          echo " STEP 1: DOWNLOADING & VALIDATING UPSTREAM REPOSITORY"
+          echo "========================================================"
+          ./scripts/patch_upstream.sh
+
+      - name: Ensure CI Debug Keystore
+        run: |
+          if [ ! -f "debug.keystore" ]; then
+            echo "Generating fresh debug keystore for CI build..."
+            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Build G Thang Companion & VCAM Module APK
+        id: build-gradle
+        run: |
+          echo "========================================================"
+          echo " STEP 2: BUILDING ARTIFACTS VIA GRADLE"
+          echo "========================================================"
+          ./scripts/build_ci.sh
+
+      - name: Package Release Bundle & Generate SHA-256 Checksums
+        id: package-artifacts
+        run: |
+          echo "========================================================"
+          echo " STEP 3: PACKAGING & GENERATING SHA-256 INTEGRITY HASHES"
+          echo "========================================================"
+          mkdir -p release_artifacts
+          
+          # Copy outputs
+          if [ -f "app/build/outputs/apk/release/app-release.apk" ]; then
+            cp "app/build/outputs/apk/release/app-release.apk" "release_artifacts/g-thang-vcam-release.apk"
+          elif [ -f "app/build/outputs/apk/debug/app-debug.apk" ]; then
+            cp "app/build/outputs/apk/debug/app-debug.apk" "release_artifacts/g-thang-vcam-debug.apk"
+          elif [ -f ".build-outputs/app-debug.apk" ]; then
+            cp ".build-outputs/app-debug.apk" "release_artifacts/g-thang-vcam-debug.apk"
+          fi
+          
+          if [ -d "upstream_build/build/outputs/apk" ]; then
+            find upstream_build/build/outputs/apk -name "*.apk" -exec cp {} release_artifacts/ \;
+          fi
+
+          # Create comprehensive distribution ZIP
+          cd release_artifacts
+          zip -r g-thang-bundle.zip ./*.apk || true
+          
+          # Generate SHA-256 checksums
+          echo "--- GENERATING SHA-256 CHECKSUMS ---"
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cd ..
+
+      - name: Print Integrity Verification Summary
+        run: |
+          echo "========================================================"
+          echo " G THANG RELEASE ARTIFACTS & SHA-256 CHECKSUMS"
+          echo "========================================================"
+          cat release_artifacts/SHA256SUMS.txt
+          echo "========================================================"
+
+      - name: Upload G Thang Artifacts to GitHub Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: g-thang-release-artifacts
+          path: |
+            release_artifacts/*
+            release_artifacts/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

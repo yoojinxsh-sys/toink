@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">G Thang</string>
+    <string name="xposed_description">G Thang Non-Root VCAM Engine for Camera1 and Camera2 replacement feeds</string>
+</resources>

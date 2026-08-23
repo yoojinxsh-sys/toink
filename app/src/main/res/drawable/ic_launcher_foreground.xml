@@ -1,0 +1,44 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Glow Ring -->
+    <path
+        android:pathData="M54,20 A34,34 0 1,0 54,88 A34,34 0 1,0 54,20"
+        android:strokeWidth="2.5"
+        android:strokeColor="#38BDF8"
+        android:fillColor="#00000000" />
+
+    <!-- Camera Aperture Blades -->
+    <path
+        android:pathData="M54,25 L68,43 L60,49 L46,31 Z"
+        android:fillColor="#818CF8" />
+    <path
+        android:pathData="M77,38 L83,59 L73,61 L67,40 Z"
+        android:fillColor="#6366F1" />
+    <path
+        android:pathData="M83,67 L68,81 L63,73 L78,59 Z"
+        android:fillColor="#38BDF8" />
+    <path
+        android:pathData="M54,83 L40,65 L48,59 L62,77 Z"
+        android:fillColor="#818CF8" />
+    <path
+        android:pathData="M31,70 L25,49 L35,47 L41,68 Z"
+        android:fillColor="#6366F1" />
+    <path
+        android:pathData="M25,41 L40,27 L45,35 L30,49 Z"
+        android:fillColor="#38BDF8" />
+
+    <!-- Center Core Badge Circle -->
+    <path
+        android:pathData="M54,34 A20,20 0 1,0 54,74 A20,20 0 1,0 54,34"
+        android:fillColor="#0F172A"
+        android:strokeWidth="1.5"
+        android:strokeColor="#38BDF8" />
+
+    <!-- Stylized 'G' Monogram in Center -->
+    <path
+        android:pathData="M61,46 L49,46 C45.5,46 43,48.5 43,52 L43,56 C43,59.5 45.5,62 49,62 L59,62 C61.5,62 63,60.5 63,58 L63,53 L53,53 L53,56 L59,56 L59,58 C59,58.6 58.6,59 58,59 L49,59 C47.3,59 46,57.7 46,56 L46,52 C46,50.3 47.3,49 49,49 L61,49 Z"
+        android:fillColor="#38BDF8" />
+</vector>
