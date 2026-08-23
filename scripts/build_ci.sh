@@ -13,14 +13,14 @@ if [ ! -f "debug.keystore" ]; then
     keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" || true
 fi
 
-# Execute Gradle build using wrapper if available, fallback to system gradle
-if [ -f "./gradlew" ]; then
+# Execute Gradle build using gradle CLI or wrapper if available
+if command -v gradle &>/dev/null; then
+    gradle clean :app:assembleDebug --stacktrace
+elif [ -f "./gradlew" ] && [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
     chmod +x ./gradlew
     ./gradlew clean :app:assembleDebug --stacktrace
-elif command -v gradle &>/dev/null; then
-    gradle clean :app:assembleDebug --stacktrace
 else
-    echo "[ERROR] No gradle or gradlew wrapper found."
+    echo "[ERROR] No valid gradle toolchain or gradlew wrapper found."
     exit 1
 fi
 
