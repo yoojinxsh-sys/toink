@@ -1,5 +1,6 @@
 package com.example.vcam
 
+import android.content.Context
 import android.graphics.SurfaceTexture
 import android.hardware.Camera
 import android.util.Log
@@ -16,6 +17,12 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
  *
  * Intercepts Camera1 (legacy) and Camera2 (NDK/Java) preview pipelines in target applications
  * and routes video/stream frames directly from GThangVideoEngine.
+ *
+ * Architecture & Pipeline Audit:
+ * - Camera1 Surface Preview: Intercepted via setPreviewTexture and setPreviewDisplay. [SUPPORTED]
+ * - Camera2 Surface Preview: Intercepted via CaptureRequest.Builder.addTarget. [SUPPORTED]
+ * - Camera1 PreviewCallback (NV21 byte buffer): Requires CPU-side YUV frame decoder. [NOT IMPLEMENTED]
+ * - Camera2 ImageReader (YUV_420_888 / Image): Requires synthetic Image allocation. [NOT IMPLEMENTED]
  */
 class GThangXposedHook : IXposedHookLoadPackage {
 
@@ -54,10 +61,8 @@ class GThangXposedHook : IXposedHookLoadPackage {
                         if (surfaceTexture != null) {
                             Log.i(TAG, "Camera1 setPreviewTexture intercepted")
                             GThangHookBridge.logEvent("Camera1 preview texture captured")
-                            val state = GThangConfigManager.loadConfig(XposedHelpers.callStaticMethod(
-                                XposedHelpers.findClass("android.app.ActivityThread", classLoader),
-                                "currentApplication"
-                            ) as? android.content.Context ?: return)
+                            val context = getApplicationContext(classLoader)
+                            val state = GThangConfigManager.loadConfig(context)
                             GThangVideoEngine.playToSurfaceTexture(surfaceTexture, state)
                         }
                     }
@@ -76,12 +81,7 @@ class GThangXposedHook : IXposedHookLoadPackage {
                         if (holder != null) {
                             Log.i(TAG, "Camera1 setPreviewDisplay intercepted")
                             GThangHookBridge.logEvent("Camera1 preview surface holder captured")
-                            val context = runCatching {
-                                XposedHelpers.callStaticMethod(
-                                    XposedHelpers.findClass("android.app.ActivityThread", classLoader),
-                                    "currentApplication"
-                                ) as? android.content.Context
-                            }.getOrNull() ?: return
+                            val context = getApplicationContext(classLoader)
                             val state = GThangConfigManager.loadConfig(context)
                             GThangVideoEngine.playToSurfaceHolder(holder, state)
                         }
@@ -125,12 +125,7 @@ class GThangXposedHook : IXposedHookLoadPackage {
                         if (targetSurface != null && targetSurface.isValid) {
                             Log.i(TAG, "Camera2 CaptureRequest target surface intercepted: $targetSurface")
                             GThangHookBridge.logEvent("Camera2 CaptureRequest surface intercepted")
-                            val context = runCatching {
-                                XposedHelpers.callStaticMethod(
-                                    XposedHelpers.findClass("android.app.ActivityThread", classLoader),
-                                    "currentApplication"
-                                ) as? android.content.Context
-                            }.getOrNull() ?: return
+                            val context = getApplicationContext(classLoader)
                             val state = GThangConfigManager.loadConfig(context)
                             GThangVideoEngine.playToSurface(targetSurface, state)
                         }
@@ -143,4 +138,14 @@ class GThangXposedHook : IXposedHookLoadPackage {
             Log.w(TAG, "Camera2 hooking not supported or failed: ${e.message}")
         }
     }
+
+    private fun getApplicationContext(classLoader: ClassLoader): Context? {
+        return runCatching {
+            XposedHelpers.callStaticMethod(
+                XposedHelpers.findClass("android.app.ActivityThread", classLoader),
+                "currentApplication"
+            ) as? Context
+        }.getOrNull()
+    }
 }
+

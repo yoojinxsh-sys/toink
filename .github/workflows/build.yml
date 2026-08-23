@@ -85,7 +85,7 @@ jobs:
           
           # Generate SHA-256 checksums
           echo "--- GENERATING SHA-256 CHECKSUMS ---"
-          sha256sum * > SHA256SUMS.txt
+          sha256sum *.apk *.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cd ..
 

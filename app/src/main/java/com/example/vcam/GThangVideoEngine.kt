@@ -14,13 +14,22 @@ import java.io.File
 /**
  * G Thang Video Decoding & Feed Feeder Engine
  *
- * Implements the core video decoding and stream ingestion pipeline for:
- * 1. Local Video Files (MP4, MKV, AVI, WebM)
- * 2. RTSP Network Streams (rtsp://...)
+ * Implements the core video decoding and stream ingestion pipeline:
+ * 1. Local Video Files (MP4, MKV, AVI, WebM) via Stagefright/MediaCodec
+ * 2. RTSP Network Streams (rtsp://...) via native Android MediaPlayer (NuPlayer/Stagefright)
  * 3. RTMP / HTTP / HLS Streams (rtmp://, http://...m3u8)
  *
- * Renders decoded video frames directly into target Camera Surfaces
- * intercepted by Camera1 and Camera2 hooks.
+ * RTSP Pipeline Architecture & Limitations:
+ * - Transport Protocol: RTP/AVP over UDP and RTP/AVP over TCP (interleaved) handled dynamically
+ *   by Android NuPlayer/Stagefright RTSP demuxer.
+ * - Video Codecs: H.264 (AVC Baseline, Main, High Profiles). H.265 (HEVC) supported on hardware-capable devices.
+ * - Audio Codecs: AAC, AMR-NB, MP3.
+ * - Failure Behavior: Connection resets, 401/404 HTTP/RTSP error codes trigger MediaPlayer.OnErrorListener.
+ * - Reconnection Policy: Up to 5 retries with a 3000ms backoff interval on active hardware surfaces.
+ * - Process Sandbox: Target app must possess INTERNET permission under LSPatch for external socket connectivity.
+ *
+ * Direct Rendering:
+ * - Decoded frames are rendered directly into target Camera Surfaces intercepted by Camera1 and Camera2 hooks.
  */
 object GThangVideoEngine {
     private const val TAG = "GThangVideoEngine"
@@ -77,13 +86,13 @@ object GThangVideoEngine {
                         mediaPlayer.setDataSource(state.localVideoPath)
                         prepareAndStartPlayer(mediaPlayer, "Local MP4")
                     } else {
-                        Log.w(TAG, "Local video file not accessible: ${state.localVideoPath}. Attempting fallback path.")
+                        Log.w(TAG, "Local video file not accessible: ${state.localVideoPath}. Checking fallback path.")
                         val fallback = File("/sdcard/DCIM/Camera1/virtual.mp4")
-                        if (fallback.exists()) {
+                        if (fallback.exists() && fallback.canRead()) {
                             mediaPlayer.setDataSource(fallback.absolutePath)
                             prepareAndStartPlayer(mediaPlayer, "Fallback Local MP4")
                         } else {
-                            Log.e(TAG, "No video file found. Virtual feed idle.")
+                            Log.e(TAG, "No video file found at ${state.localVideoPath}. Virtual feed idle.")
                             GThangHookBridge.logEvent("[Engine] Local video missing at ${state.localVideoPath}")
                         }
                     }
@@ -91,13 +100,19 @@ object GThangVideoEngine {
 
                 SourceType.RTSP_STREAM -> {
                     val rtspUrl = state.streamUrl.trim()
-                    Log.i(TAG, "Connecting to RTSP stream: $rtspUrl")
+                    Log.i(TAG, "[RTSP_INGEST] Initializing RTSP stream connection: $rtspUrl")
                     GThangHookBridge.logEvent("[Engine] Connecting RTSP pipeline to $rtspUrl")
 
-                    // RTSP Uri DataSource configuration
+                    if (rtspUrl.isEmpty() || !rtspUrl.startsWith("rtsp://", ignoreCase = true)) {
+                        Log.e(TAG, "[RTSP_INGEST_ERROR] Invalid RTSP URL format: '$rtspUrl'")
+                        GThangHookBridge.logEvent("[Engine Error] Invalid RTSP URL: $rtspUrl")
+                        return
+                    }
+
+                    // Direct Uri DataSource for native NuPlayer RTSP stack
                     val uri = Uri.parse(rtspUrl)
                     mediaPlayer.setDataSource(uri.toString())
-                    
+
                     mediaPlayer.setOnBufferingUpdateListener { _, percent ->
                         if (percent % 25 == 0) {
                             Log.d(TAG, "RTSP stream buffering: $percent%")
@@ -162,7 +177,7 @@ object GThangVideoEngine {
                     }
                 }, 3000)
             }
-            true // Error handled
+            true // Handled error
         }
 
         player.setOnCompletionListener {
@@ -214,3 +229,4 @@ object GThangVideoEngine {
         }
     }
 }
+
