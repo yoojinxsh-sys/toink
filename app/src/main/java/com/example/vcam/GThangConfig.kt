@@ -10,7 +10,7 @@ import java.io.FileOutputStream
 /**
  * Configuration model for G Thang Virtual Camera Engine
  */
-data class GThangState(
+data class GThangConfig(
     val isVirtualCameraEnabled: Boolean = true,
     val sourceType: SourceType = SourceType.LOCAL_VIDEO,
     val localVideoPath: String = "/sdcard/DCIM/Camera1/virtual.mp4",
@@ -22,6 +22,8 @@ data class GThangState(
     val muteAudio: Boolean = false,
     val resolutionPreset: String = "1080p (1920x1080)"
 )
+
+typealias GThangState = GThangConfig
 
 enum class SourceType(val displayName: String, val description: String) {
     LOCAL_VIDEO("Local Video File", "Play MP4/MKV file from device storage"),

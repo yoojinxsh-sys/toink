@@ -1,4 +1,5 @@
 # Git Attributes for binary safety
+gradle/wrapper/gradle-wrapper.jar binary
 *.jar binary
 *.so binary
 *.apk binary

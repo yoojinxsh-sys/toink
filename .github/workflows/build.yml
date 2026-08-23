@@ -35,6 +35,17 @@ jobs:
         run: |
           chmod +x gradlew ./scripts/*.sh || true
 
+      - name: Verify Gradle Wrapper Binary Integrity
+        run: |
+          echo "=== GRADLE WRAPPER DIAGNOSTICS ==="
+          file gradle/wrapper/gradle-wrapper.jar
+          ls -lh gradle/wrapper/gradle-wrapper.jar
+          sha256sum gradle/wrapper/gradle-wrapper.jar
+          unzip -t gradle/wrapper/gradle-wrapper.jar
+          git check-attr -a -- gradle/wrapper/gradle-wrapper.jar
+          chmod +x gradlew
+          ./gradlew --version
+
       - name: Download Upstream Yaahua/vcam & Verify Integrity
         id: download-upstream
         run: |
