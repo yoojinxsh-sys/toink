@@ -1,0 +1,7 @@
+# Git Attributes for binary safety
+*.jar binary
+*.so binary
+*.apk binary
+*.aab binary
+*.zip binary
+*.keystore binary
