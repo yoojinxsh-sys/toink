@@ -36,6 +36,14 @@ object GThangHookBridge {
     }
 
     /**
+     * Bridge method called when a Camera surface is intercepted.
+     */
+    fun onCameraSurfaceCreated(surface: android.view.Surface, state: GThangState) {
+        logEvent("Camera surface intercepted via hook bridge")
+        GThangVideoEngine.playToSurface(surface, state)
+    }
+
+    /**
      * Checks if Xposed framework / LSPatch environment is active.
      */
     fun checkXposedStatus(): Boolean {

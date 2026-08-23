@@ -42,6 +42,11 @@ object GThangVideoEngine {
     private var retryCount = 0
     private const val MAX_RETRIES = 5
 
+    @Synchronized
+    fun bindSurfaceAndPlay(surface: Surface, state: GThangState) {
+        playToSurface(surface, state)
+    }
+
     /**
      * Starts feeding video/stream frames to the intercepted Camera surface.
      *

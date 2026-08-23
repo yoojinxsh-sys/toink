@@ -33,7 +33,7 @@ jobs:
 
       - name: Grant Execution Permissions to Scripts
         run: |
-          chmod +x ./scripts/*.sh || true
+          chmod +x gradlew ./scripts/*.sh || true
 
       - name: Download Upstream Yaahua/vcam & Verify Integrity
         id: download-upstream
@@ -81,7 +81,11 @@ jobs:
 
           # Create comprehensive distribution ZIP
           cd release_artifacts
-          zip -r g-thang-bundle.zip ./*.apk || true
+          if command -v zip &>/dev/null; then
+            zip -r g-thang-bundle.zip ./*.apk || true
+          else
+            python3 -c "import zipfile, glob; z = zipfile.ZipFile('g-thang-bundle.zip', 'w', zipfile.ZIP_DEFLATED); [z.write(f) for f in glob.glob('*.apk')]; z.close()"
+          fi
           
           # Generate SHA-256 checksums
           echo "--- GENERATING SHA-256 CHECKSUMS ---"

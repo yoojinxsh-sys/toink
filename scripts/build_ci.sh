@@ -7,14 +7,15 @@ set -euo pipefail
 
 echo ">>> [G Thang] Starting Gradle Build Process..."
 
-# Ensure debug.keystore exists for signing debug builds
+# Ensure debug.keystore exists for signing debug builds if needed
 if [ ! -f "debug.keystore" ]; then
     echo ">>> [G Thang] Generating local/CI debug.keystore..."
     keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" || true
 fi
 
-# Execute Gradle build
-if command -v ./gradlew &>/dev/null; then
+# Execute Gradle build using wrapper if available, fallback to system gradle
+if [ -f "./gradlew" ]; then
+    chmod +x ./gradlew
     ./gradlew clean :app:assembleDebug --stacktrace
 elif command -v gradle &>/dev/null; then
     gradle clean :app:assembleDebug --stacktrace
@@ -38,23 +39,59 @@ fi
 echo ">>> [SUCCESS] Generated G Thang APK(s):"
 echo "$APK_OUTPUT"
 
-# Verify compiled classes integrity inside APK
-echo ">>> [G Thang] Verifying compilation of RTSP and Camera Hooking bytecode..."
-for apk in $APK_OUTPUT; do
-    echo "Checking APK: $apk"
-    if unzip -l "$apk" | grep "assets/xposed_init" > /dev/null; then
-        echo " -> [OK] assets/xposed_init found in $apk"
-    else
-        echo " -> [ERROR] assets/xposed_init missing from $apk!"
-        exit 1
-    fi
-    if unzip -l "$apk" | grep "classes.*dex" > /dev/null; then
-        echo " -> [OK] DEX bytecode archive(s) present in $apk"
-    else
-        echo " -> [ERROR] No DEX classes found in $apk!"
-        exit 1
-    fi
-done
+# Verify compiled classes integrity inside APK via python
+python3 - << 'EOF'
+import sys, zipfile, glob
+
+apks = glob.glob('app/build/outputs/apk/debug/*.apk') + glob.glob('.build-outputs/*.apk')
+if not apks:
+    print("[ERROR] No APK found for verification!")
+    sys.exit(1)
+
+target_apk = apks[0]
+print(f">>> [G Thang] Performing Bytecode & Asset Verification on: {target_apk}")
+
+with zipfile.ZipFile(target_apk, 'r') as z:
+    names = set(z.namelist())
+    
+    # 1. Verify xposed_init
+    if 'assets/xposed_init' not in names:
+        print("[ERROR] assets/xposed_init is missing from APK!")
+        sys.exit(1)
+        
+    xposed_content = z.read('assets/xposed_init').decode('utf-8', errors='ignore').strip()
+    if xposed_content != 'com.example.vcam.GThangXposedHook':
+        print(f"[ERROR] assets/xposed_init has unexpected content: '{xposed_content}'")
+        sys.exit(1)
+    print(f" -> [OK] assets/xposed_init verified: {xposed_content}")
+
+    # 2. Verify DEX archives and symbols
+    dex_files = [n for n in names if n.startswith('classes') and n.endswith('.dex')]
+    if not dex_files:
+        print("[ERROR] No DEX files found in APK!")
+        sys.exit(1)
+    print(f" -> [OK] Found {len(dex_files)} DEX file(s): {dex_files}")
+
+    all_dex_data = b"".join(z.read(dex) for dex in dex_files)
+    required_symbols = [
+        b"GThangXposedHook",
+        b"GThangHookBridge",
+        b"GThangVideoEngine",
+        b"GThangConfig",
+        b"GThangConfigManager",
+        b"g_thang_config.json",
+        b"RTSP_STREAM"
+    ]
+    
+    for symbol in required_symbols:
+        if symbol not in all_dex_data:
+            print(f"[ERROR] Required symbol '{symbol.decode()}' not found in DEX bytecodes!")
+            sys.exit(1)
+        print(f" -> [OK] Verified DEX class/symbol: {symbol.decode()}")
+
+print(">>> [G Thang] All Bytecode and Architecture Verifications PASSED!")
+EOF
 
 echo "======================================================================"
+
 
