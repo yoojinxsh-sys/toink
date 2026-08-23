@@ -21,6 +21,30 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          lfs: false
+
+      - name: Checkout Integrity & Gradle Wrapper Diagnostics
+        run: |
+          echo "=== GIT OBJECT ==="
+          git rev-parse HEAD
+          git ls-tree -l HEAD gradle/wrapper/gradle-wrapper.jar
+          git cat-file -s HEAD:gradle/wrapper/gradle-wrapper.jar
+          git cat-file blob HEAD:gradle/wrapper/gradle-wrapper.jar | sha256sum
+
+          echo "=== WORKTREE FILE ==="
+          ls -lh gradle/wrapper/gradle-wrapper.jar
+          sha256sum gradle/wrapper/gradle-wrapper.jar
+          file gradle/wrapper/gradle-wrapper.jar
+
+          echo "=== ATTRIBUTES ==="
+          git check-attr -a -- gradle/wrapper/gradle-wrapper.jar
+
+          echo "=== BINARY COMPARISON ==="
+          git cat-file blob HEAD:gradle/wrapper/gradle-wrapper.jar > /tmp/git-wrapper.jar
+          cmp /tmp/git-wrapper.jar gradle/wrapper/gradle-wrapper.jar || (echo "CHECKOUT CORRUPTION DETECTED" && exit 1)
+
+          echo "=== ZIP TEST ==="
+          unzip -t gradle/wrapper/gradle-wrapper.jar
 
       - name: Set up Java Development Kit (JDK 21)
         uses: actions/setup-java@v4
@@ -35,14 +59,13 @@ jobs:
         run: |
           chmod +x gradlew ./scripts/*.sh || true
 
-      - name: Verify Gradle Wrapper Binary Integrity
+      - name: Verify Wrapper Immediately Before Gradle Execution
         run: |
-          echo "=== GRADLE WRAPPER DIAGNOSTICS ==="
-          file gradle/wrapper/gradle-wrapper.jar
+          echo "=== PRE-GRADLE WRAPPER VERIFICATION ==="
           ls -lh gradle/wrapper/gradle-wrapper.jar
           sha256sum gradle/wrapper/gradle-wrapper.jar
-          unzip -t gradle/wrapper/gradle-wrapper.jar
-          git check-attr -a -- gradle/wrapper/gradle-wrapper.jar
+          git diff -- gradle/wrapper/gradle-wrapper.jar
+          git status --short
           chmod +x gradlew
           ./gradlew --version
 
