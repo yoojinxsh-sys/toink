@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build-and-package:
     name: Build G Thang VCAM Artifacts
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout G Thang Source Repository
